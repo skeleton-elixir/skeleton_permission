@@ -20,7 +20,8 @@ defmodule SkeletonPermission.MixProject do
       description: description(),
       maintainers: @maintainers,
       start_permanent: Mix.env() == :prod,
-      deps: deps()
+      deps: deps(),
+      docs: docs()
     ]
   end
 
@@ -36,6 +37,17 @@ defmodule SkeletonPermission.MixProject do
     [
       {:ex_doc, ">= 0.0.0", only: :dev, runtime: false},
       {:plug_cowboy, "~> 2.0"}
+    ]
+  end
+
+  # Configuração do ExDoc (`mix docs`).
+  defp docs do
+    [
+      main: "readme",
+      source_ref: "master",
+      # O CHANGELOG cita funções que já foram removidas.
+      skip_undefined_reference_warnings_on: ["CHANGELOG.md"],
+      extras: ["README.md", "CHANGELOG.md", "LICENSE"]
     ]
   end
 

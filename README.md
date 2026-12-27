@@ -1,14 +1,16 @@
 # Sobre o Skeleton Permission
 
-O Skeleton Permission ajuda a controlar toda parte de autorização do seu sistema,
-seja via `Controller`, `Resolver(Absinthe)`, `View` e `LiveView`.
+O Skeleton Permission ajuda a controlar toda a parte de autorização do seu sistema,
+seja via `Controller`, `Resolver (Absinthe)`, `View` ou `LiveView`.
 
-Além de fornecer a verificação padrão, o Skeleton Permission fornece um mecanismo para realizar
-preloads das queries para que não fique custosas(evitando query n+1) as permissões, caso você precise utilizar várias
-permissões para vários objetos dentro de um looping.
+Além da verificação padrão, ele fornece um mecanismo para pré-carregar dados, evitando
+consultas N+1 quando é preciso verificar várias permissões para vários objetos em um laço.
 
-Outra funcionalidade bastante útil é a permissão por parâmetro. Com ela você consegue filtrar
-parametros permitidos diretamente no `Controller` ou `Resolver(Absinthe)`
+Outra funcionalidade é a permissão por parâmetro, com a qual você filtra os parâmetros
+aceitos no `Controller`.
+
+Não há um adaptador específico para Absinthe: no resolver, monte o contexto e chame
+`check/2` do módulo de permissão diretamente.
 
 ## Instalação
 
@@ -17,9 +19,56 @@ parametros permitidos diretamente no `Controller` ou `Resolver(Absinthe)`
 
 def deps do
   [
-    {:skeleton_phoenix, "~> 2.0.0"},
-    {:skeleton_permission, "~> 2.1.1"}
+    # Versão publicada no Hex
+    {:skeleton_permission, "~> 2.1"}
+
+    # ou a versão da branch principal (veja o CHANGELOG para as diferenças)
+    # {:skeleton_permission, github: "skeleton-elixir/skeleton_permission"}
   ]
+end
+```
+
+O `skeleton_phoenix` (controllers) e o `skeleton_phoenix_live_view` são opcionais, mas
+combinam com esta biblioteca porque interrompem o pipeline quando a permissão é negada.
+
+## Como funciona
+
+1. Um **módulo base** (`AppWeb.Permission`) monta o contexto comum com `context/1`.
+2. Cada **módulo de permissão** define `check/2`, e opcionalmente `context/2`, `permit/2`
+   e `preload_data`.
+3. `Controller`, `LiveView` e `View` usam o módulo base e chamam o módulo de permissão.
+
+## Configurando a aplicação
+
+```elixir
+# lib/app_web/permission.ex
+
+defmodule AppWeb.Permission do
+  @behaviour Skeleton.Permission
+
+  defmacro __using__(_) do
+    quote do
+      use Skeleton.Permission
+      import AppWeb.Permission
+      alias App.Repo
+    end
+  end
+
+  # Recebe o `conn` (controller e view) ou o `socket` (LiveView).
+  # `params` só existe no `conn`.
+  def context(%Plug.Conn{} = conn) do
+    %{current_user: conn.assigns[:current_user], params: conn.params}
+  end
+
+  def context(socket) do
+    %{current_user: socket.assigns[:current_user]}
+  end
+
+  def current_user?(context, user), do: context.current_user.id == user.id
+
+  def logged_in?(context), do: not is_nil(context.current_user)
+
+  def is_admin?(context), do: context.current_user.admin
 end
 ```
 
@@ -55,132 +104,158 @@ end
 ```
 
 ```elixir
-# lib/app_web/permission.ex
+# No seu LiveView
 
-defmodule AppWeb.Permission do
-  @behaviour Skeleton.Permission
-
-  defmacro __using__(_) do
-    quote do
-      use Skeleton.Permission
-      import AppWeb.Permission
-      alias App.Repo
-    end
-  end
-
-  def context(conn) do
-    %{
-      current_user: conn.assigns[:current_user],
-      params: conn.params
-    }
-  end
-
-  def current_user?(context, user) do
-    context.current_user.id == user.id
-  end
-
-  def logged_in?(context) do
-    not is_nil(context.current_user)
-  end
-
-  def is_admin?(context) do
-    context.current_user.admin
-  end
-end
+use Skeleton.Permission.LiveView, permission: AppWeb.Permission
 ```
 
-## Criando o arquivo de permissão básico
+## Criando um módulo de permissão
 
 ```elixir
 defmodule AppWeb.UserPermission do
   use AppWeb.Permission
 
+  # Dados específicos, mesclados sobre o contexto base.
+  # Não é chamado pelas views.
   def context(conn, _context) do
     %{user: conn.assigns[:user]}
   end
 
-  # Checks
+  # Verificações
 
   def check(:can_update, context) do
-    logged_in?(context)
-    && current_user?(context, context.user)
+    logged_in?(context) && current_user?(context, context.user)
   end
 
-  # Permits
+  # Parâmetros permitidos
 
   def permit(:can_update, context) do
     if check(:can_update, context) && is_admin?(context) do
       context.params
     else
-      unpermit(context.params, ["admin"])
+      unpermit(context.params, [:admin])
     end
   end
 end
 ```
 
-## Criando o arquivo de permissão com preload
+## Usando
+
+### Controller
+
+```elixir
+def update(conn, _params) do
+  conn
+  |> check_permission(AppWeb.UserPermission, :can_update)
+  |> permit_params(AppWeb.UserPermission, :can_update)
+  |> resolve(fn conn ->
+    # conn.params já filtrado
+    conn
+  end)
+end
+```
+
+Quando negada, o `conn` recebe o status 401 e `halted: true`, sem envio de resposta.
+Execute o restante da action dentro de `resolve/2`, como no exemplo.
+
+### LiveView
+
+```elixir
+socket
+|> check_permission(AppWeb.UserPermission, :can_update)
+|> case do
+  {:error, socket, :forbidden} -> {:noreply, socket}
+  socket -> {:noreply, save(socket)}
+end
+```
+
+### View
+
+```elixir
+check_permission(@conn, AppWeb.UserPermission, :can_update, user: user)
+```
+
+### Testes
+
+```elixir
+context = %{current_user: %User{id: 1}, user: %User{id: 1}}
+
+assert Skeleton.Permission.Test.check_permission(context, AppWeb.UserPermission, :can_update)
+```
+
+## Boas práticas
+
+* Faça `check/2` devolver sempre `true` ou `false`.
+* Defina uma cláusula de `check/2` e, se usar `permit_params`, de `permit/2` para cada permissão.
+* Depois de `permit_params`, leia os parâmetros de `conn.params`.
+* Em parâmetros aninhados, como `%{"user" => %{...}}`, aplique `unpermit/2` ao submapa.
+
+## Permissões com pré-carregamento
+
+`preload_data/2` é chamado antes de `check/2` no controller e no LiveView.
+`preload_data/3` é chamado por `preload_permissions` nas views.
 
 ```elixir
 defmodule AppWeb.UserPermission do
   use AppWeb.Permission
+  import Ecto.Query
   alias App.User
 
   def context(conn, _context) do
     %{user: conn.assigns[:user]}
   end
 
-  # Checks
-
-  def check(:can_update, context) do
-    logged_in?(context)
-    && current_user?(context, context.user)
-  end
+  # Verificações
 
   def check(:can_join, context) do
-    logged_in?(context) && Enum.empty?(context.members)
+    logged_in?(context) && Enum.empty?(context.user.members)
   end
 
-  # Permits
-
-  def permit(:can_update, context) do
-    if check(:can_update, context) && is_admin?(context) do
-      context.params
-    else
-      unpermit(context.params, ["admin"]) # You can use atom(:admin) too
-    end
-  end
-
-  # Preload
+  # Pré-carregamento de um item
 
   def preload_data(context, permissions) do
-    [user] = do_preload_data(context, permissions, [context.user])
+    [user] = preload_data(context, permissions, [context.user])
     %{context | user: user}
   end
 
+  # Pré-carregamento de vários itens, com uma única consulta
+
+  def preload_data(%{current_user: nil}, _permissions, users), do: users
+
   def preload_data(context, permissions, users) do
-    do_preload_data(context, permissions, users)
-  end
-
-  def do_preload_data(context, permissions, users) do
-    ids = Enum.map(users, & &1.id)
-
-    User
-    |> compose_members(context, permissions)
-    |> where([u], u.id in ^ids)
-    |> Repo.all()
-  end
-
-  defp compose_members(users, %{current_user: nil}, _), do: users
-  defp compose_members(users, context, permissions) do
     if include?(permissions, [:can_join]) do
-      join(
-        :inner, [u], m in assoc(u, :members),
-        on: m.user_id == ^context.current_user.id
-      )
-      |> preload([_u, m], members: m)
+      current_user_id = context.current_user.id
+      ids = Enum.map(users, & &1.id)
+
+      loaded =
+        User
+        |> where([u], u.id in ^ids)
+        |> join(:left, [u], m in assoc(u, :members), on: m.user_id == ^current_user_id)
+        |> preload([_u, m], members: m)
+        |> Repo.all()
+        |> Map.new(&{&1.id, &1})
+
+      # Mantém a ordem original da lista
+      Enum.map(users, &Map.fetch!(loaded, &1.id))
     else
       users
     end
   end
 end
+```
+
+Na view:
+
+```elixir
+for user <- preload_permissions(@conn, @users, AppWeb.UserPermission, [:can_join]) do
+  check_permission(@conn, AppWeb.UserPermission, :can_join, user: user)
+end
+```
+
+## Desenvolvimento
+
+```sh
+mix deps.get
+mix test
+mix docs
 ```
