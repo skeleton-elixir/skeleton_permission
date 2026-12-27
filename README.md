@@ -252,6 +252,26 @@ for user <- preload_permissions(@conn, @users, AppWeb.UserPermission, [:can_join
 end
 ```
 
+## Skill para o Claude
+
+A biblioteca traz uma skill em `skills/skeleton-permission-lib`, com instalação, uso e
+solução de problemas. Para usá-la na sua aplicação, a partir da raiz do projeto, copie:
+
+```sh
+mkdir -p .claude/skills
+cp -R deps/skeleton_permission/skills/skeleton-permission-lib .claude/skills/
+```
+
+Ou crie um link simbólico, que acompanha as atualizações da dependência:
+
+```sh
+mkdir -p .claude/skills
+ln -s ../../deps/skeleton_permission/skills/skeleton-permission-lib .claude/skills/skeleton-permission-lib
+```
+
+A pasta só existe em `deps` se a versão instalada já incluir a skill (a versão 2.1.1
+do Hex não inclui).
+
 ## Desenvolvimento
 
 ```sh

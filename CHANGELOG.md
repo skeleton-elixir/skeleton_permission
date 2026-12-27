@@ -2,6 +2,7 @@ Não lançado
 ------
 #### Alterações
 * Documentação completa (`@moduledoc`, `@doc`, `@spec` e comentários) em português.
+* Skill do Claude em `skills/skeleton-permission-lib`, incluída no pacote.
 * README reescrito, com os exemplos de pré-carregamento corrigidos.
 * Correção do typespec do callback `Skeleton.Permission.context/1` (`any() :: map()`).
 * Ferramentas de desenvolvimento atualizadas: dependências do `mix.lock`, `.tool-versions`, `Dockerfile` e configuração do `mix docs`.
