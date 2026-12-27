@@ -1,30 +1,32 @@
-# API completa
+[English](api.md) | [Português (Brasil)](api.pt-BR.md)
+
+# Full API
 
 ## Skeleton.Permission
 
 ### `use Skeleton.Permission`
 
-Sem opções. Importa `unpermit/2` e `include?/2` e injeta funções que podem ser
-sobrescritas:
+No options. Imports `unpermit/2` and `include?/2` and injects functions that can be
+overridden:
 
-| Função | Padrão | Observação |
+| Function | Default | Note |
 | --- | --- | --- |
-| `context(origem, contexto_base)` | `%{}` | Mesclado sobre o contexto base; chaves iguais são substituídas. |
-| `check(permissao, contexto)` | `false` | Ao definir uma cláusula, o padrão deixa de existir. |
-| `permit(permissao, contexto)` | o contexto recebido | Sempre defina a sua para usar `permit_params`. |
-| `preload_data(contexto, permissoes)` | o contexto | Chamado antes de `check/2` no controller, LiveView e teste. |
-| `preload_data(contexto, permissoes, itens)` | os itens | Chamado por `preload_permissions`. |
+| `context(source, base_context)` | `%{}` | Merged over the base context; equal keys are replaced. |
+| `check(permission, context)` | `false` | Once you define a clause, the default no longer exists. |
+| `permit(permission, context)` | the given context | Always define your own to use `permit_params`. |
+| `preload_data(context, permissions)` | the context | Called before `check/2` in controllers, LiveViews and tests. |
+| `preload_data(context, permissions, items)` | the items | Called by `preload_permissions`. |
 
-### Callback `context/1`
+### `context/1` callback
 
-`@callback context(any()) :: map()`. Implementado pelo módulo base, que declara
+`@callback context(any()) :: map()`. Implemented by the base module, which declares
 `@behaviour Skeleton.Permission`.
 
-### `unpermit(params, chaves)`
+### `unpermit(params, keys)`
 
-`unpermit(map(), [atom() | String.t()]) :: map()`. Remove cada chave nas formas
-string e átomo, sobre as chaves do mapa recebido. Para parâmetros aninhados,
-aplique ao submapa. Use listas fixas no código. Para autorização, prefira
+`unpermit(map(), [atom() | String.t()]) :: map()`. Removes each key in its string
+and atom forms, on the keys of the given map. For nested parameters,
+apply it to the submap. Use fixed lists in code. For authorization, prefer
 `Map.take/2`.
 
 ```elixir
@@ -34,8 +36,8 @@ Skeleton.Permission.unpermit(%{"name" => "Ana", "role" => "admin"}, [:role])
 
 ### `include?(a, b)`
 
-`include?(list(), list()) :: boolean()`. `true` se **ao menos um** item de `b`
-está em `a`.
+`include?(list(), list()) :: boolean()`. `true` if **at least one** item of `b`
+is in `a`.
 
 ```elixir
 Skeleton.Permission.include?([:can_show], [:can_show, :can_update]) #=> true
@@ -43,61 +45,61 @@ Skeleton.Permission.include?([:can_show], [:can_show, :can_update]) #=> true
 
 ## Skeleton.Permission.Controller
 
-`use Skeleton.Permission.Controller, permission: ModuloBase`. A opção
-`:permission` é obrigatória; sem ela a compilação falha com `Permission required`.
+`use Skeleton.Permission.Controller, permission: BaseModule`. The `:permission`
+option is required; without it compilation fails with `Permission required`.
 
-Funções geradas:
+Generated functions:
 
-| Função | Retorno |
+| Function | Returns |
 | --- | --- |
-| `check_permission(conn, modulo, permissao)` | `conn`; se negado, status 401 e `halted: true` |
-| `check_permission(conn, modulo, permissao, fn conn, contexto -> contexto end)` | idem |
-| `permit_params(conn, modulo, permissao)` | `conn` com `params` substituído pelo retorno de `permit/2` |
+| `check_permission(conn, module, permission)` | `conn`; if denied, status 401 and `halted: true` |
+| `check_permission(conn, module, permission, fn conn, context -> context end)` | same |
+| `permit_params(conn, module, permission)` | `conn` with `params` replaced by the result of `permit/2` |
 
-Com `conn.halted`, todas devolvem o `conn` sem fazer nada. `permit_params` não
-verifica a permissão nem chama `preload_data`: chame `check_permission` antes.
+With `conn.halted`, all of them return the `conn` without doing anything. `permit_params`
+does not check the permission or call `preload_data`: call `check_permission` first.
 
-Funções públicas do módulo (usadas pelas geradas):
+Public functions of the module (used by the generated ones):
 
-- `do_check_permission(conn, modulo_base, modulo, permissao, ctx_fun)`
-- `do_permit_params(conn, modulo_base, modulo, permissao)`
-- `build_permission_context(conn, modulo_base, modulo, ctx_fun)`
-- `unauthorized(conn)`: status 401 e `halt`
-- `forbidden(conn)`: status 403 e `halt`; a biblioteca não a chama
+- `do_check_permission(conn, base_module, module, permission, ctx_fun)`
+- `do_permit_params(conn, base_module, module, permission)`
+- `build_permission_context(conn, base_module, module, ctx_fun)`
+- `unauthorized(conn)`: status 401 and `halt`
+- `forbidden(conn)`: status 403 and `halt`; the library does not call it
 
 ## Skeleton.Permission.LiveView
 
-`use Skeleton.Permission.LiveView, permission: ModuloBase` (obrigatória).
+`use Skeleton.Permission.LiveView, permission: BaseModule` (required).
 
-| Função | Retorno |
+| Function | Returns |
 | --- | --- |
-| `check_permission(socket, modulo, permissao)` | o socket, ou `{:error, socket, :forbidden}` |
-| `check_permission(socket, modulo, permissao, fn socket, contexto -> contexto end)` | idem |
+| `check_permission(socket, module, permission)` | the socket, or `{:error, socket, :forbidden}` |
+| `check_permission(socket, module, permission, fn socket, context -> context end)` | same |
 
-Se recebe `{:error, socket, motivo}`, repassa a tupla. Não há `permit_params`.
+If it receives `{:error, socket, reason}`, it passes the tuple along. There is no `permit_params`.
 
-Funções públicas:
+Public functions:
 
-- `do_check_permission(socket, modulo_base, modulo, permissao, ctx_fun)`
-- `build_permission_context(socket, modulo_base, modulo, ctx_fun)`
+- `do_check_permission(socket, base_module, module, permission, ctx_fun)`
+- `build_permission_context(socket, base_module, module, ctx_fun)`
 - `forbidden(socket)`: `{:error, socket, :forbidden}`
 
 ## Skeleton.Permission.View
 
-`use Skeleton.Permission.View, permission: ModuloBase` (obrigatória).
+`use Skeleton.Permission.View, permission: BaseModule` (required).
 
-| Função | Retorno |
+| Function | Returns |
 | --- | --- |
-| `check_permission(conn, modulo, permissao)` | retorno de `check/2` |
-| `check_permission(conn, modulo, permissao, contexto)` | idem; `contexto` é mapa ou lista de palavras-chave |
-| `preload_permissions(conn, itens, modulo, permissao_ou_lista)` | retorno de `preload_data/3` |
+| `check_permission(conn, module, permission)` | the result of `check/2` |
+| `check_permission(conn, module, permission, context)` | same; `context` is a map or keyword list |
+| `preload_permissions(conn, items, module, permission_or_list)` | the result of `preload_data/3` |
 
-Funções públicas:
+Public functions:
 
-- `check_permission(conn, modulo_base, modulo, permissao, contexto)`
-- `preload_permissions(conn, itens, modulo_base, modulo, permissoes)`
+- `check_permission(conn, base_module, module, permission, context)`
+- `preload_permissions(conn, items, base_module, module, permissions)`
 
 ## Skeleton.Permission.Test
 
-- `check_permission(contexto, modulo, permissao)`: chama `preload_data/2` e
-  `check/2`. Não chama `context/1` nem `context/2`.
+- `check_permission(context, module, permission)`: calls `preload_data/2` and
+  `check/2`. Does not call `context/1` or `context/2`.

@@ -1,10 +1,12 @@
-# Padrões multi-tenant
+[English](multi-tenant.md) | [Português (Brasil)](multi-tenant.pt-BR.md)
 
-A biblioteca não conhece empresas: o isolamento é escrito nas suas regras.
+# Multi-tenant patterns
 
-## 1. Comparação que exige os dois lados
+The library knows nothing about companies: isolation is written in your rules.
 
-No módulo base, como em `SKILL.md`:
+## 1. A comparison that requires both sides
+
+In the base module, as in `SKILL.md`:
 
 ```elixir
 def same_company?(%{current_user: %{company_id: id}}, %{company_id: id})
@@ -14,9 +16,9 @@ def same_company?(%{current_user: %{company_id: id}}, %{company_id: id})
 def same_company?(_context, _resource), do: false
 ```
 
-Usuário ausente, recurso ausente ou `company_id` nulo resultam em `false`.
+A missing user, a missing resource or a null `company_id` all result in `false`.
 
-## 2. Papéis
+## 2. Roles
 
 ```elixir
 defmodule AppWeb.InvoicePermission do
@@ -30,9 +32,9 @@ defmodule AppWeb.InvoicePermission do
 end
 ```
 
-Se houver um papel global (suporte, administrador da plataforma), trate-o em uma
-função própria e explícita, concedendo apenas as ações necessárias. Exemplo de
-suporte somente leitura:
+If there is a global role (support, platform administrator), handle it in its own
+explicit function, granting only the necessary actions. Example of read-only
+support:
 
 ```elixir
 def check(:can_show, context), do: support?(context) or member?(context)
@@ -40,10 +42,10 @@ def check(:can_show, context), do: support?(context) or member?(context)
 defp support?(context), do: match?(%{current_user: %{role: "support"}}, context)
 ```
 
-## 3. Criação
+## 3. Creation
 
-Não existe recurso ainda: verifique o usuário e defina `company_id` no servidor,
-nunca a partir dos parâmetros.
+There is no resource yet: check the user and set `company_id` on the server,
+never from the parameters.
 
 ```elixir
 def permit(:can_create, context) do
@@ -57,12 +59,12 @@ def permit(:can_create, context) do
 end
 ```
 
-## 4. Busca já filtrada
+## 4. Already filtered lookup
 
-Permissão e consulta se complementam. Busque pelo `company_id` do usuário:
+Permissions and queries complement each other. Look up by the user's `company_id`:
 
 ```elixir
 project = App.Repo.get_by!(App.Project, id: id, company_id: user.company_id)
 ```
 
-Listagens devem ser filtradas na consulta; `preload_permissions` não remove itens.
+Listings must be filtered in the query; `preload_permissions` does not remove items.

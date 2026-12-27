@@ -1,44 +1,46 @@
-# Sobre o Skeleton Permission
+# About Skeleton Permission
 
-O Skeleton Permission ajuda a controlar toda a parte de autorização do seu sistema,
-seja via `Controller`, `Resolver (Absinthe)`, `View` ou `LiveView`.
+[English](README.md) | [Português (Brasil)](README.pt-BR.md)
 
-Além da verificação padrão, ele fornece um mecanismo para pré-carregar dados, evitando
-consultas N+1 quando é preciso verificar várias permissões para vários objetos em um laço.
+Skeleton Permission helps you manage all the authorization in your system,
+whether through a `Controller`, a `Resolver (Absinthe)`, a `View` or a `LiveView`.
 
-Outra funcionalidade é a permissão por parâmetro, com a qual você filtra os parâmetros
-aceitos no `Controller`.
+Besides the standard check, it provides a mechanism to preload data, avoiding
+N+1 queries when you need to check several permissions for several objects in a loop.
 
-Não há um adaptador específico para Absinthe: no resolver, monte o contexto e chame
-`check/2` do módulo de permissão diretamente.
+Another feature is parameter permission, which lets you filter the parameters
+accepted by the `Controller`.
 
-## Instalação
+There is no dedicated Absinthe adapter: in the resolver, build the context and call
+the permission module's `check/2` directly.
+
+## Installation
 
 ```elixir
 # mix.exs
 
 def deps do
   [
-    # Versão publicada no Hex
+    # Version published on Hex
     {:skeleton_permission, "~> 2.1"}
 
-    # ou a versão da branch principal (veja o CHANGELOG para as diferenças)
+    # or the version on the main branch (see the CHANGELOG for the differences)
     # {:skeleton_permission, github: "skeleton-elixir/skeleton_permission"}
   ]
 end
 ```
 
-O `skeleton_phoenix` (controllers) e o `skeleton_phoenix_live_view` são opcionais, mas
-combinam com esta biblioteca porque interrompem o pipeline quando a permissão é negada.
+`skeleton_phoenix` (controllers) and `skeleton_phoenix_live_view` are optional, but they
+pair well with this library because they stop the pipeline when permission is denied.
 
-## Como funciona
+## How it works
 
-1. Um **módulo base** (`AppWeb.Permission`) monta o contexto comum com `context/1`.
-2. Cada **módulo de permissão** define `check/2`, e opcionalmente `context/2`, `permit/2`
-   e `preload_data`.
-3. `Controller`, `LiveView` e `View` usam o módulo base e chamam o módulo de permissão.
+1. A **base module** (`AppWeb.Permission`) builds the shared context with `context/1`.
+2. Each **permission module** defines `check/2`, and optionally `context/2`, `permit/2`
+   and `preload_data`.
+3. `Controller`, `LiveView` and `View` use the base module and call the permission module.
 
-## Configurando a aplicação
+## Setting up your application
 
 ```elixir
 # lib/app_web/permission.ex
@@ -54,8 +56,8 @@ defmodule AppWeb.Permission do
     end
   end
 
-  # Recebe o `conn` (controller e view) ou o `socket` (LiveView).
-  # `params` só existe no `conn`.
+  # Receives the `conn` (controller and view) or the `socket` (LiveView).
+  # `params` only exists on the `conn`.
   def context(%Plug.Conn{} = conn) do
     %{current_user: conn.assigns[:current_user], params: conn.params}
   end
@@ -104,30 +106,30 @@ end
 ```
 
 ```elixir
-# No seu LiveView
+# In your LiveView
 
 use Skeleton.Permission.LiveView, permission: AppWeb.Permission
 ```
 
-## Criando um módulo de permissão
+## Creating a permission module
 
 ```elixir
 defmodule AppWeb.UserPermission do
   use AppWeb.Permission
 
-  # Dados específicos, mesclados sobre o contexto base.
-  # Não é chamado pelas views.
+  # Specific data, merged over the base context.
+  # Not called by views.
   def context(conn, _context) do
     %{user: conn.assigns[:user]}
   end
 
-  # Verificações
+  # Checks
 
   def check(:can_update, context) do
     logged_in?(context) && current_user?(context, context.user)
   end
 
-  # Parâmetros permitidos
+  # Permitted parameters
 
   def permit(:can_update, context) do
     if check(:can_update, context) && is_admin?(context) do
@@ -139,7 +141,7 @@ defmodule AppWeb.UserPermission do
 end
 ```
 
-## Usando
+## Usage
 
 ### Controller
 
@@ -149,14 +151,14 @@ def update(conn, _params) do
   |> check_permission(AppWeb.UserPermission, :can_update)
   |> permit_params(AppWeb.UserPermission, :can_update)
   |> resolve(fn conn ->
-    # conn.params já filtrado
+    # conn.params is already filtered
     conn
   end)
 end
 ```
 
-Quando negada, o `conn` recebe o status 401 e `halted: true`, sem envio de resposta.
-Execute o restante da action dentro de `resolve/2`, como no exemplo.
+When denied, the `conn` gets status 401 and `halted: true`, without a response being sent.
+Run the rest of the action inside `resolve/2`, as in the example.
 
 ### LiveView
 
@@ -175,7 +177,7 @@ end
 check_permission(@conn, AppWeb.UserPermission, :can_update, user: user)
 ```
 
-### Testes
+### Tests
 
 ```elixir
 context = %{current_user: %User{id: 1}, user: %User{id: 1}}
@@ -183,17 +185,17 @@ context = %{current_user: %User{id: 1}, user: %User{id: 1}}
 assert Skeleton.Permission.Test.check_permission(context, AppWeb.UserPermission, :can_update)
 ```
 
-## Boas práticas
+## Best practices
 
-* Faça `check/2` devolver sempre `true` ou `false`.
-* Defina uma cláusula de `check/2` e, se usar `permit_params`, de `permit/2` para cada permissão.
-* Depois de `permit_params`, leia os parâmetros de `conn.params`.
-* Em parâmetros aninhados, como `%{"user" => %{...}}`, aplique `unpermit/2` ao submapa.
+* Make `check/2` always return `true` or `false`.
+* Define a `check/2` clause and, if you use `permit_params`, a `permit/2` clause for each permission.
+* After `permit_params`, read the parameters from `conn.params`.
+* For nested parameters, such as `%{"user" => %{...}}`, apply `unpermit/2` to the submap.
 
-## Permissões com pré-carregamento
+## Permissions with preloading
 
-`preload_data/2` é chamado antes de `check/2` no controller e no LiveView.
-`preload_data/3` é chamado por `preload_permissions` nas views.
+`preload_data/2` is called before `check/2` in controllers and LiveViews.
+`preload_data/3` is called by `preload_permissions` in views.
 
 ```elixir
 defmodule AppWeb.UserPermission do
@@ -205,20 +207,20 @@ defmodule AppWeb.UserPermission do
     %{user: conn.assigns[:user]}
   end
 
-  # Verificações
+  # Checks
 
   def check(:can_join, context) do
     logged_in?(context) && Enum.empty?(context.user.members)
   end
 
-  # Pré-carregamento de um item
+  # Preloading a single item
 
   def preload_data(context, permissions) do
     [user] = preload_data(context, permissions, [context.user])
     %{context | user: user}
   end
 
-  # Pré-carregamento de vários itens, com uma única consulta
+  # Preloading several items, with a single query
 
   def preload_data(%{current_user: nil}, _permissions, users), do: users
 
@@ -235,7 +237,7 @@ defmodule AppWeb.UserPermission do
         |> Repo.all()
         |> Map.new(&{&1.id, &1})
 
-      # Mantém a ordem original da lista
+      # Keeps the original order of the list
       Enum.map(users, &Map.fetch!(loaded, &1.id))
     else
       users
@@ -244,7 +246,7 @@ defmodule AppWeb.UserPermission do
 end
 ```
 
-Na view:
+In the view:
 
 ```elixir
 for user <- preload_permissions(@conn, @users, AppWeb.UserPermission, [:can_join]) do
@@ -252,27 +254,27 @@ for user <- preload_permissions(@conn, @users, AppWeb.UserPermission, [:can_join
 end
 ```
 
-## Skill para o Claude
+## Claude skill
 
-A biblioteca traz uma skill em `skills/skeleton-permission-lib`, com instalação, uso e
-solução de problemas. Para usá-la na sua aplicação, a partir da raiz do projeto, copie:
+The library ships a skill in `skills/skeleton-permission-lib`, covering installation, usage and
+troubleshooting. To use it in your application, copy it from the project root:
 
 ```sh
 mkdir -p .claude/skills
 cp -R deps/skeleton_permission/skills/skeleton-permission-lib .claude/skills/
 ```
 
-Ou crie um link simbólico, que acompanha as atualizações da dependência:
+Or create a symbolic link, which follows dependency updates:
 
 ```sh
 mkdir -p .claude/skills
 ln -s ../../deps/skeleton_permission/skills/skeleton-permission-lib .claude/skills/skeleton-permission-lib
 ```
 
-A pasta só existe em `deps` se a versão instalada já incluir a skill (a versão 2.1.1
-do Hex não inclui).
+The folder only exists in `deps` if the installed version already includes the skill (version
+2.1.1 on Hex does not).
 
-## Desenvolvimento
+## Development
 
 ```sh
 mix deps.get

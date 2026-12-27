@@ -1,25 +1,27 @@
-# Erros comuns e soluções
+[English](troubleshooting.md) | [Português (Brasil)](troubleshooting.pt-BR.md)
 
-| Sintoma | Causa | Solução |
+# Common errors and fixes
+
+| Symptom | Cause | Fix |
 | --- | --- | --- |
-| `** (RuntimeError) Permission required` na compilação | `use` do adaptador sem `permission:` | Informe `permission: AppWeb.Permission` |
-| `FunctionClauseError` em `check/2` | Permissão sem cláusula (ou nome digitado errado) | Adicione a cláusula e termine com `check(_, _), do: false` |
-| `FunctionClauseError` em `permit/2` | `permit_params` sem cláusula | Defina `permit/2` para a permissão |
-| `KeyError` no contexto dentro de uma view | `context/2` não roda na view | Passe os dados na chamada |
-| `KeyError :params` no LiveView | O socket não tem `params` | Use a função do quarto argumento |
-| `BadMapError` ou `KeyError` com `current_user` | Usuário `nil` | Verifique `logged_in?/1` antes ou use casamento de padrão |
-| `Enumerable` não implementado para `Ecto.Association.NotLoaded` | Associação não carregada | Implemente `preload_data`; na view use `preload_permissions` |
-| Ação executa mesmo negada | `conn.halted` ou tupla de erro não tratados | Use `case` ou `resolve/2` |
-| Parâmetros não filtrados na action | Uso do argumento `params` antigo | Leia `conn.params` |
-| Resposta não enviada ao negar | A biblioteca só define status e `halt` | Envie a resposta no `case` ou no `fallback` |
-| Aviso "this clause ... cannot match" em `check_permission` | Dois adaptadores no mesmo módulo | Deixe apenas um |
-| `check_permission` devolve booleano onde se esperava socket | Adaptador de View usado antes do de LiveView | Remova o de View desse módulo |
-| Teste esperava `:unauthorized` e veio `:forbidden` (ou o inverso) | Hex 2.1.1 e branch principal diferem | Case com `{:error, socket, _}` |
-| `check/2` funciona no teste, mas não no app | O teste monta o contexto à mão | Confira `context/1` e `context/2` |
+| `** (RuntimeError) Permission required` at compile time | Adapter `use` without `permission:` | Pass `permission: AppWeb.Permission` |
+| `FunctionClauseError` in `check/2` | Permission without a clause (or mistyped name) | Add the clause and end with `check(_, _), do: false` |
+| `FunctionClauseError` in `permit/2` | `permit_params` without a clause | Define `permit/2` for the permission |
+| `KeyError` on the context inside a view | `context/2` does not run in views | Pass the data in the call |
+| `KeyError :params` in LiveView | The socket has no `params` | Use the function given as fourth argument |
+| `BadMapError` or `KeyError` with `current_user` | `nil` user | Check `logged_in?/1` first or use pattern matching |
+| `Enumerable` not implemented for `Ecto.Association.NotLoaded` | Association not loaded | Implement `preload_data`; in views use `preload_permissions` |
+| Action runs even when denied | `conn.halted` or error tuple not handled | Use `case` or `resolve/2` |
+| Parameters not filtered in the action | Using the old `params` argument | Read `conn.params` |
+| No response sent when denying | The library only sets the status and `halt` | Send the response in the `case` or in the `fallback` |
+| Warning "this clause ... cannot match" in `check_permission` | Two adapters in the same module | Keep only one |
+| `check_permission` returns a boolean where a socket was expected | View adapter used before the LiveView one | Remove the View one from that module |
+| Test expected `:unauthorized` and got `:forbidden` (or the other way around) | Hex 2.1.1 and the main branch differ | Match on `{:error, socket, _}` |
+| `check/2` works in the test but not in the app | The test builds the context by hand | Review `context/1` and `context/2` |
 
-## Depurando
+## Debugging
 
-No `iex -S mix`, monte o contexto e chame as funções:
+In `iex -S mix`, build the context and call the functions:
 
 ```elixir
 context = %{current_user: %{company_id: 1, role: "admin"}, project: %{company_id: 1}}

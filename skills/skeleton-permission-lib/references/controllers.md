@@ -1,6 +1,8 @@
-# Controllers e resolvers
+[English](controllers.md) | [Português (Brasil)](controllers.pt-BR.md)
 
-## Configuração
+# Controllers and resolvers
+
+## Setup
 
 ```elixir
 # lib/app_web.ex
@@ -13,13 +15,13 @@ def controller do
 end
 ```
 
-O `context/2` do exemplo lê `conn.assigns[:project]`: carregue o recurso em um plug
-anterior à action, filtrando pela empresa do usuário.
+The `context/2` in the example reads `conn.assigns[:project]`: load the resource in a
+plug that runs before the action, filtering by the user's company.
 
-## Forma segura com `case`
+## Safe form with `case`
 
-A biblioteca marca o `conn` como interrompido, mas não envia a resposta nem para
-a função. Quem decide o que executar é a action.
+The library marks the `conn` as halted, but it does not send the response or stop
+the function. It is up to the action to decide what runs.
 
 ```elixir
 def update(conn, _params) do
@@ -31,19 +33,19 @@ def update(conn, _params) do
       send_resp(conn, conn.status, "")
 
     conn ->
-      # Use conn.params: o segundo argumento da action guarda os valores antigos.
+      # Use conn.params: the second argument of the action holds the old values.
       json(conn, conn.params)
   end
 end
 ```
 
-Não escreva `def update(conn, params)` para depois usar `params`: essa variável é
-anterior a `permit_params`.
+Do not write `def update(conn, params)` and then use `params`: that variable predates
+`permit_params`.
 
-## Com `skeleton_phoenix`
+## With `skeleton_phoenix`
 
-O `resolve/2` chama a função somente se o `conn` não estiver interrompido; caso
-contrário chama o `fallback` do controller, que deve enviar a resposta.
+`resolve/2` calls the function only if the `conn` is not halted; otherwise it calls
+the controller's `fallback`, which must send the response.
 
 ```elixir
 conn
@@ -53,7 +55,7 @@ conn
 |> resolve(fn conn -> json(conn, conn.params) end)
 ```
 
-## Ajustando o contexto em uma chamada
+## Adjusting the context in one call
 
 ```elixir
 check_permission(conn, AppWeb.ProjectPermission, :can_show, fn conn, context ->
@@ -61,12 +63,12 @@ check_permission(conn, AppWeb.ProjectPermission, :can_show, fn conn, context ->
 end)
 ```
 
-`permit_params` não aceita essa função: o que `permit/2` precisar deve vir de
-`context/1` ou `context/2`.
+`permit_params` does not accept this function: whatever `permit/2` needs must come from
+`context/1` or `context/2`.
 
 ## Absinthe
 
-Não há adaptador. Monte o contexto e chame o módulo de permissão, comparando com
+There is no adapter. Build the context and call the permission module, comparing with
 `true`:
 
 ```elixir
@@ -82,6 +84,6 @@ def update_project(_parent, %{id: id, input: input}, %{context: %{current_user: 
 end
 ```
 
-`Skeleton.Permission.Test.check_permission/3` apenas executa `preload_data/2` e
-`check/2`. Se preferir não usar um módulo `Test` em produção, chame as duas
-funções diretamente.
+`Skeleton.Permission.Test.check_permission/3` just runs `preload_data/2` and
+`check/2`. If you would rather not use a `Test` module in production, call the two
+functions directly.

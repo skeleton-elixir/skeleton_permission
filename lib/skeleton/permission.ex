@@ -1,40 +1,39 @@
 defmodule Skeleton.Permission do
   @moduledoc """
-  Base dos módulos de permissão.
+  Foundation for permission modules.
 
-  A autorização é organizada em dois níveis:
+  Authorization is organized in two levels:
 
-    1. **Módulo base** da aplicação (ex.: `AppWeb.Permission`): implementa o
-       callback `c:context/1`, que monta o contexto comum a todas as
-       permissões (usuário atual, parâmetros etc.), e pode definir funções
-       auxiliares como `logged_in?/1`.
-    2. **Módulos de permissão** por recurso (ex.: `AppWeb.UserPermission`):
-       fazem `use` deste módulo (normalmente por meio do `use` do módulo base)
-       e definem as regras.
+    1. The application's **base module** (e.g. `AppWeb.Permission`): implements
+       the `c:context/1` callback, which builds the context shared by all
+       permissions (current user, parameters and so on), and may define helper
+       functions such as `logged_in?/1`.
+    2. One **permission module** per resource (e.g. `AppWeb.UserPermission`):
+       `use`s this module (usually through the base module's `use`) and defines
+       the rules.
 
-  ## Funções injetadas por `use Skeleton.Permission`
+  ## Functions injected by `use Skeleton.Permission`
 
-  Todas podem ser sobrescritas:
+  All of them can be overridden:
 
-  | Função | Padrão | Para que serve |
+  | Function | Default | Purpose |
   | --- | --- | --- |
-  | `context(origem, contexto_base)` | `%{}` | Acrescenta dados ao contexto. O retorno é mesclado sobre o contexto base. |
-  | `check(permissao, contexto)` | `false` | Diz se a permissão é concedida. |
-  | `permit(permissao, contexto)` | o próprio `contexto` | Devolve os parâmetros permitidos. |
-  | `preload_data(contexto, permissoes)` | o próprio `contexto` | Carrega dados antes de um `check`. |
-  | `preload_data(contexto, permissoes, itens)` | os próprios `itens` | Carrega dados de uma lista de itens de uma só vez. |
+  | `context(source, base_context)` | `%{}` | Adds data to the context. The result is merged over the base context. |
+  | `check(permission, context)` | `false` | Tells whether the permission is granted. |
+  | `permit(permission, context)` | the `context` itself | Returns the permitted parameters. |
+  | `preload_data(context, permissions)` | the `context` itself | Loads data before a `check`. |
+  | `preload_data(context, permissions, items)` | the `items` themselves | Loads data for a list of items in one go. |
 
-  `use Skeleton.Permission` também importa `unpermit/2` e `include?/2`.
+  `use Skeleton.Permission` also imports `unpermit/2` and `include?/2`.
 
-  ## Boas práticas
+  ## Best practices
 
-    * Faça `check/2` devolver sempre `true` ou `false`.
-    * Defina uma cláusula de `check/2` para cada permissão verificada. Ao
-      definir a primeira, o padrão deixa de valer.
-    * Defina uma cláusula de `permit/2` para cada permissão usada em
-      `permit_params`.
+    * Make `check/2` always return `true` or `false`.
+    * Define a `check/2` clause for every permission you check. Once you define
+      the first one, the default no longer applies.
+    * Define a `permit/2` clause for every permission used in `permit_params`.
 
-  ## Exemplo
+  ## Example
 
       defmodule AppWeb.UserPermission do
         use Skeleton.Permission
@@ -48,19 +47,20 @@ defmodule Skeleton.Permission do
         end
       end
 
-  ## Onde usar
+  ## Where to use it
 
     * `Skeleton.Permission.Controller` - controllers (`Plug.Conn`)
     * `Skeleton.Permission.LiveView` - LiveViews
-    * `Skeleton.Permission.View` - views e templates
-    * `Skeleton.Permission.Test` - testes
+    * `Skeleton.Permission.View` - views and templates
+    * `Skeleton.Permission.Test` - tests
   """
 
   @doc """
-  Monta o contexto base das permissões.
+  Builds the base context for permissions.
 
-  Implementado pelo módulo base da aplicação. Recebe a origem da requisição
-  (`Plug.Conn` no controller e na view, socket no LiveView) e devolve um mapa.
+  Implemented by the application's base module. Receives the source of the
+  request (`Plug.Conn` in controllers and views, the socket in LiveView) and
+  returns a map.
 
       @behaviour Skeleton.Permission
 
@@ -89,16 +89,15 @@ defmodule Skeleton.Permission do
   end
 
   @doc """
-  Remove de `params` as chaves listadas em `unpermitted`.
+  Removes from `params` the keys listed in `unpermitted`.
 
-  Cada chave é removida tanto na forma de string quanto na de átomo, então a
-  lista pode usar qualquer uma das duas. A função atua sobre as chaves do mapa
-  recebido; em parâmetros aninhados, como `%{"user" => %{...}}`, aplique-a ao
-  submapa.
+  Each key is removed both in its string and in its atom form, so the list may
+  use either one. The function works on the keys of the given map; for nested
+  parameters, such as `%{"user" => %{...}}`, apply it to the submap.
 
-  Use somente listas definidas no código, pois cada nome é convertido em átomo.
+  Only use lists defined in code, because every name is converted to an atom.
 
-  ## Exemplos
+  ## Examples
 
       iex> Skeleton.Permission.unpermit(%{"name" => "Ana", "admin" => true}, [:admin])
       %{"name" => "Ana"}
@@ -108,7 +107,7 @@ defmodule Skeleton.Permission do
   """
   @spec unpermit(map(), [atom() | String.t()]) :: map()
   def unpermit(params, unpermitted) do
-    # Normaliza para string e depois remove as duas formas de cada chave.
+    # Normalize to strings, then remove both forms of each key.
     string_params = Enum.map(unpermitted, &to_string/1)
 
     params
@@ -117,12 +116,12 @@ defmodule Skeleton.Permission do
   end
 
   @doc """
-  Diz se **ao menos um** elemento de `b` está em `a`.
+  Tells whether **at least one** element of `b` is in `a`.
 
-  Útil em `preload_data` para carregar uma associação somente quando alguma
-  permissão que depende dela foi pedida.
+  Useful in `preload_data` to load an association only when a permission that
+  depends on it was requested.
 
-  ## Exemplos
+  ## Examples
 
       iex> Skeleton.Permission.include?([:can_update, :can_join], [:can_join, :can_leave])
       true
@@ -135,7 +134,7 @@ defmodule Skeleton.Permission do
   """
   @spec include?(list(), list()) :: boolean()
   def include?(a, b) do
-    # `--` associa à direita: `a -- (a -- b)` é a interseção entre `a` e `b`.
+    # `--` is right associative: `a -- (a -- b)` is the intersection of `a` and `b`.
     length(a -- (a -- b)) > 0
   end
 end

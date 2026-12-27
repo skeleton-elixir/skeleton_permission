@@ -1,12 +1,12 @@
 defmodule Skeleton.Permission.Test do
   @moduledoc """
-  Auxiliar para testar módulos de permissão sem `conn` nem socket.
+  Helper to test permission modules without a `conn` or a socket.
   """
 
   @doc """
-  Executa `preload_data/2` e depois `check/2` sobre um contexto montado à mão.
+  Runs `preload_data/2` and then `check/2` on a hand-built context.
 
-  Nem `c:Skeleton.Permission.context/1` nem `context/2` são chamados.
+  Neither `c:Skeleton.Permission.context/1` nor `context/2` is called.
 
       context = %{current_user: %{id: 1}, user: %{id: 1}}
 

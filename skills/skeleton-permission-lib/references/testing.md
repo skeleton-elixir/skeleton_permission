@@ -1,8 +1,10 @@
-# Testes
+[English](testing.md) | [Português (Brasil)](testing.pt-BR.md)
 
-## Regras, sem conn
+# Tests
 
-`context/1` e `context/2` não são chamados: monte o mapa completo.
+## Rules, without a conn
+
+`context/1` and `context/2` are not called: build the whole map.
 
 ```elixir
 defmodule AppWeb.ProjectPermissionTest do
@@ -22,41 +24,41 @@ defmodule AppWeb.ProjectPermissionTest do
     PermissionTest.check_permission(context, ProjectPermission, permission)
   end
 
-  test "admin da mesma empresa edita" do
+  test "admin of the same company can update" do
     assert allowed?(context("admin", 1, 1), :can_update) == true
   end
 
-  test "outra empresa não edita" do
+  test "another company cannot update" do
     assert allowed?(context("admin", 1, 2), :can_update) == false
   end
 
-  test "membro comum não edita" do
+  test "regular member cannot update" do
     assert allowed?(context("member", 1, 1), :can_update) == false
   end
 
-  test "sem usuário" do
+  test "without a user" do
     context = %{current_user: nil, project: %{company_id: 1}}
     assert allowed?(context, :can_show) == false
   end
 
-  test "permissão desconhecida é negada" do
+  test "unknown permission is denied" do
     assert allowed?(context("admin", 1, 1), :unknown) == false
   end
 
-  test "permit descarta campos fora da lista" do
-    params = %{"id" => "10", "project" => %{"name" => "Novo", "company_id" => 2}}
+  test "permit drops fields outside the list" do
+    params = %{"id" => "10", "project" => %{"name" => "New", "company_id" => 2}}
     context = Map.put(context("admin", 1, 1), :params, params)
 
     assert ProjectPermission.permit(:can_update, context) ==
-             %{"id" => "10", "project" => %{"name" => "Novo"}}
+             %{"id" => "10", "project" => %{"name" => "New"}}
   end
 end
 ```
 
-Compare com `== true` e `== false` para garantir retornos booleanos.
+Compare with `== true` and `== false` to guarantee boolean results.
 
-## Integração
+## Integration
 
-Teste também a action ou o LiveView, pois o erro costuma estar na ligação:
-usuário sem permissão deve receber 401 (ou a tupla de erro) **e** o registro deve
-permanecer inalterado.
+Also test the action or the LiveView, since the mistake is usually in the wiring:
+a user without permission must get 401 (or the error tuple) **and** the record must
+remain unchanged.

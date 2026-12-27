@@ -1,4 +1,6 @@
-# LiveView, views e pré-carregamento
+[English](liveview-views.md) | [Português (Brasil)](liveview-views.pt-BR.md)
+
+# LiveView, views and preloading
 
 ## LiveView
 
@@ -8,7 +10,7 @@ defmodule AppWeb.ProjectLive do
   use Skeleton.Permission.LiveView, permission: AppWeb.Permission
 
   def mount(%{"id" => id}, _session, socket) do
-    # current_user já atribuído por um on_mount de autenticação
+    # current_user already assigned by an authentication on_mount
     socket = assign(socket, :project, App.Projects.get!(id))
 
     case check_permission(socket, AppWeb.ProjectPermission, :can_show) do
@@ -20,7 +22,7 @@ defmodule AppWeb.ProjectLive do
   def handle_event("delete", _params, socket) do
     case check_permission(socket, AppWeb.ProjectPermission, :can_update) do
       {:error, socket, _reason} ->
-        {:noreply, put_flash(socket, :error, "Sem permissão")}
+        {:noreply, put_flash(socket, :error, "Not allowed")}
 
       socket ->
         App.Projects.delete(socket.assigns.project)
@@ -30,14 +32,14 @@ defmodule AppWeb.ProjectLive do
 end
 ```
 
-Pontos de atenção:
+Things to watch out for:
 
-- `context/1` recebe o socket: não há `conn` nem `params`. Passe o que faltar
-  pela função do quarto argumento.
-- `context/2` também recebe o socket. `origin.assigns[...]` funciona com os dois.
-- Com o `skeleton_phoenix_live_view`, `ok/1`, `noreply/1` e `resolve/2` tratam a
-  tupla de erro. Não coloque `check_permission` depois de um passo que devolva
-  `{:skip, socket}`: essa tupla não é reconhecida.
+- `context/1` receives the socket: there is no `conn` or `params`. Pass whatever is missing
+  through the function given as fourth argument.
+- `context/2` also receives the socket. `origin.assigns[...]` works with both.
+- With `skeleton_phoenix_live_view`, `ok/1`, `noreply/1` and `resolve/2` handle the
+  error tuple. Do not put `check_permission` after a step that returns
+  `{:skip, socket}`: that tuple is not recognized.
 
 ```elixir
 socket
@@ -58,19 +60,19 @@ def view_helpers do
 end
 ```
 
-Não inclua esse `use` em um módulo que já usa o adaptador de LiveView ou de
-Controller: os três geram `check_permission` e o primeiro `use` vence.
+Do not add this `use` to a module that already uses the LiveView or Controller
+adapter: all three generate `check_permission` and the first `use` wins.
 
-Na view, `context/2` e `preload_data/2` **não** são chamados. Passe tudo que o
-`check/2` lê, já carregado:
+In views, `context/2` and `preload_data/2` are **not** called. Pass everything that
+`check/2` reads, already loaded:
 
 ```heex
 <%= if check_permission(@conn, AppWeb.ProjectPermission, :can_update, project: @project) do %>
-  <a href={"/projects/#{@project.id}/edit"}>Editar</a>
+  <a href={"/projects/#{@project.id}/edit"}>Edit</a>
 <% end %>
 ```
 
-## Pré-carregamento (evitando N+1)
+## Preloading (avoiding N+1)
 
 ```elixir
 defmodule AppWeb.TeamPermission do
@@ -83,13 +85,13 @@ defmodule AppWeb.TeamPermission do
 
   def check(_permission, _context), do: false
 
-  # Um item: controller, LiveView e testes
+  # One item: controller, LiveView and tests
   def preload_data(context, permissions) do
     [team] = preload_data(context, permissions, [context.team])
     %{context | team: team}
   end
 
-  # Vários itens, uma consulta: preload_permissions
+  # Several items, one query: preload_permissions
   def preload_data(%{current_user: nil}, _permissions, teams), do: teams
 
   def preload_data(context, permissions, teams) do
@@ -104,13 +106,13 @@ defmodule AppWeb.TeamPermission do
 end
 ```
 
-`Repo.preload/3` mantém a ordem da lista. `preload_data/2` e `preload_data/3` são
-funções diferentes: sobrescrever uma não altera a outra.
+`Repo.preload/3` keeps the list order. `preload_data/2` and `preload_data/3` are
+different functions: overriding one does not change the other.
 
 ```heex
 <%= for team <- preload_permissions(@conn, @teams, AppWeb.TeamPermission, [:can_join]) do %>
   <%= if check_permission(@conn, AppWeb.TeamPermission, :can_join, team: team) do %>
-    Entrar em <%= team.name %>
+    Join <%= team.name %>
   <% end %>
 <% end %>
 ```

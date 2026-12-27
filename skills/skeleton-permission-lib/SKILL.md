@@ -1,34 +1,36 @@
 ---
 name: skeleton-permission-lib
-description: Como instalar, configurar e usar a biblioteca Elixir skeleton_permission (Skeleton.Permission). Use ao criar ou revisar módulos de permissão, proteger controllers, LiveViews, views ou resolvers Absinthe, filtrar parâmetros com permit_params/unpermit, pré-carregar dados para evitar N+1, isolar dados por empresa (multi-tenant), testar permissões ou depurar erros como "Permission required", FunctionClauseError em check/2, KeyError no contexto ou respostas 401. Acione também quando o código contiver `use Skeleton.Permission`, `check_permission`, `permit_params` ou `preload_permissions`.
+description: How to install, configure and use the skeleton_permission Elixir library (Skeleton.Permission). Use when creating or reviewing permission modules, protecting controllers, LiveViews, views or Absinthe resolvers, filtering parameters with permit_params/unpermit, preloading data to avoid N+1, isolating data by company (multi-tenant), testing permissions or debugging errors such as "Permission required", FunctionClauseError in check/2, KeyError in the context or 401 responses. Also use when the code contains `use Skeleton.Permission`, `check_permission`, `permit_params` or `preload_permissions`.
 ---
+
+[English](SKILL.md) | [Português (Brasil)](SKILL.pt-BR.md)
 
 # Skeleton Permission
 
-Biblioteca de autorização para aplicações Elixir com Plug/Phoenix. Não usa banco,
-processos nem `config`: são macros e funções.
+Authorization library for Elixir applications with Plug/Phoenix. It uses no database,
+processes or `config`: just macros and functions.
 
-## Conceitos
+## Concepts
 
-| Peça | Papel |
+| Piece | Role |
 | --- | --- |
-| Módulo base (`AppWeb.Permission`) | Implementa `context/1` e funções auxiliares. |
-| Módulo de permissão (`AppWeb.ProjectPermission`) | Regras de um recurso: `check/2`, `permit/2`, `context/2`, `preload_data`. |
-| Adaptador | `Skeleton.Permission.Controller`, `.LiveView` ou `.View`, ligado ao módulo base. |
+| Base module (`AppWeb.Permission`) | Implements `context/1` and helper functions. |
+| Permission module (`AppWeb.ProjectPermission`) | Rules for one resource: `check/2`, `permit/2`, `context/2`, `preload_data`. |
+| Adapter | `Skeleton.Permission.Controller`, `.LiveView` or `.View`, wired to the base module. |
 
-Fluxo de `check_permission` no controller e no LiveView:
+`check_permission` flow in controllers and LiveViews:
 
-1. `AppWeb.Permission.context(origem)` monta o contexto base.
-2. `Modulo.context(origem, base)` é mesclado por cima.
-3. A função opcional do quarto argumento ajusta o contexto.
-4. `Modulo.preload_data(contexto, [permissao])`.
-5. `Modulo.check(permissao, contexto)`.
+1. `AppWeb.Permission.context(source)` builds the base context.
+2. `Module.context(source, base)` is merged on top.
+3. The optional function given as fourth argument adjusts the context.
+4. `Module.preload_data(context, [permission])`.
+5. `Module.check(permission, context)`.
 
-A view faz apenas o passo 1, mescla o contexto informado na chamada e faz o passo 5.
+Views only do step 1, merge the context given in the call and do step 5.
 
-## Instalação
+## Installation
 
-### 1. Dependência
+### 1. Dependency
 
 ```elixir
 # mix.exs
@@ -36,7 +38,7 @@ defp deps do
   [
     # Hex
     {:skeleton_permission, "~> 2.1"}
-    # ou a branch principal:
+    # or the main branch:
     # {:skeleton_permission, github: "skeleton-elixir/skeleton_permission"}
   ]
 end
@@ -46,14 +48,14 @@ end
 mix deps.get
 ```
 
-A dependência `plug_cowboy ~> 2.0` vem junto. O `phoenix_live_view` não vem: a
-aplicação precisa tê-lo para usar LiveView.
+The `plug_cowboy ~> 2.0` dependency comes along. `phoenix_live_view` does not: your
+application needs to have it in order to use LiveView.
 
-Na versão 2.1.1 do Hex, o LiveView nega com `{:error, socket, :unauthorized}`;
-na branch principal, com `{:error, socket, :forbidden}`. Para funcionar nas duas,
-case com `{:error, socket, _motivo}`.
+In version 2.1.1 on Hex, LiveView denies with `{:error, socket, :unauthorized}`;
+on the main branch, with `{:error, socket, :forbidden}`. To work with both,
+match on `{:error, socket, _reason}`.
 
-### 2. Módulo base
+### 2. Base module
 
 ```elixir
 # lib/app_web/permission.ex
@@ -67,7 +69,7 @@ defmodule AppWeb.Permission do
     end
   end
 
-  # Controller e view recebem o conn; o LiveView recebe o socket.
+  # Controllers and views receive the conn; LiveView receives the socket.
   @impl true
   def context(%Plug.Conn{} = conn) do
     %{current_user: conn.assigns[:current_user], params: conn.params}
@@ -89,7 +91,7 @@ defmodule AppWeb.Permission do
 end
 ```
 
-### 3. Módulo de permissão
+### 3. Permission module
 
 ```elixir
 # lib/app_web/permissions/project_permission.ex
@@ -108,10 +110,10 @@ defmodule AppWeb.ProjectPermission do
     same_company?(context, context.project) and admin?(context)
   end
 
-  # Negar por padrão: mantenha esta cláusula por último.
+  # Deny by default: keep this clause last.
   def check(_permission, _context), do: false
 
-  # Lista de permitidos: só passa o que está escrito aqui.
+  # Allow list: only what is written here gets through.
   def permit(:can_update, context) do
     attrs = Map.take(context.params["project"] || %{}, @editable_fields)
 
@@ -122,9 +124,9 @@ defmodule AppWeb.ProjectPermission do
 end
 ```
 
-### 4. Ligar os adaptadores
+### 4. Wire up the adapters
 
-Cada módulo usa **um** adaptador. Veja `references/controllers.md` e
+Each module uses **one** adapter. See `references/controllers.md` and
 `references/liveview-views.md`.
 
 ```elixir
@@ -133,25 +135,25 @@ use Skeleton.Permission.LiveView, permission: AppWeb.Permission
 use Skeleton.Permission.View, permission: AppWeb.Permission
 ```
 
-## Regras de ouro
+## Golden rules
 
-1. `check/2` devolve sempre `true` ou `false`. Prefira `and`, `or` e `not`, que
-   exigem booleanos, a `&&`, `||` e `!`.
-2. Termine cada módulo com `def check(_, _), do: false`.
-3. No controller, só execute a ação se `conn.halted` for `false`.
-4. No LiveView, trate `{:error, socket, _}` antes de qualquer efeito, no `mount`
-   e em **cada** `handle_event`.
-5. Em `permit/2`, liste o que é permitido (`Map.take`) em vez do que é proibido.
-6. Depois de `permit_params`, leia de `conn.params`.
-7. Esconder um botão na view não protege a ação: verifique de novo no servidor.
+1. `check/2` always returns `true` or `false`. Prefer `and`, `or` and `not`, which
+   require booleans, over `&&`, `||` and `!`.
+2. End every module with `def check(_, _), do: false`.
+3. In controllers, only run the action if `conn.halted` is `false`.
+4. In LiveView, handle `{:error, socket, _}` before any side effect, in `mount`
+   and in **every** `handle_event`.
+5. In `permit/2`, list what is allowed (`Map.take`) rather than what is forbidden.
+6. After `permit_params`, read from `conn.params`.
+7. Hiding a button in the view does not protect the action: check again on the server.
 
-## Referências
+## References
 
-| Arquivo | Conteúdo |
+| File | Contents |
 | --- | --- |
-| `references/api.md` | Todas as funções, macros, opções e callbacks |
-| `references/controllers.md` | Configuração e exemplos de controller e Absinthe |
-| `references/liveview-views.md` | LiveView, views e pré-carregamento |
-| `references/multi-tenant.md` | Padrões de isolamento por empresa |
-| `references/testes.md` | Como testar |
-| `references/troubleshooting.md` | Erros comuns e soluções |
+| `references/api.md` | All functions, macros, options and callbacks |
+| `references/controllers.md` | Controller and Absinthe setup and examples |
+| `references/liveview-views.md` | LiveView, views and preloading |
+| `references/multi-tenant.md` | Patterns for isolation by company |
+| `references/testing.md` | How to test |
+| `references/troubleshooting.md` | Common errors and fixes |
