@@ -20,7 +20,8 @@ defmodule SkeletonPermission.MixProject do
       description: description(),
       maintainers: @maintainers,
       start_permanent: Mix.env() == :prod,
-      deps: deps()
+      deps: deps(),
+      docs: docs()
     ]
   end
 
@@ -39,9 +40,26 @@ defmodule SkeletonPermission.MixProject do
     ]
   end
 
+  # ExDoc configuration (`mix docs`).
+  defp docs do
+    [
+      main: "readme",
+      source_ref: "master",
+      # The CHANGELOG mentions functions that have since been removed.
+      skip_undefined_reference_warnings_on: ["CHANGELOG.md", "CHANGELOG.pt-BR.md"],
+      extras: [
+        "README.md",
+        "README.pt-BR.md",
+        "CHANGELOG.md",
+        "CHANGELOG.pt-BR.md",
+        "LICENSE"
+      ]
+    ]
+  end
+
   defp description() do
-    "O Skeleton Permission ajuda a controlar toda parte de autorização do seu sistema,
-    seja via Controller, Resolver(Absinthe), View e LiveView."
+    "Skeleton Permission helps you manage all the authorization in your system,
+    whether through Controllers, Resolvers (Absinthe), Views or LiveViews."
   end
 
   defp elixirc_paths(:test), do: ["lib", "test/app", "test/app_web"]
@@ -51,7 +69,8 @@ defmodule SkeletonPermission.MixProject do
     [
       maintainers: @maintainers,
       licenses: ["MIT"],
-      files: ~w(lib CHANGELOG.md LICENSE mix.exs README.md),
+      files:
+        ~w(lib skills CHANGELOG.md CHANGELOG.pt-BR.md LICENSE mix.exs README.md README.pt-BR.md),
       links: %{
         "GitHub" => @source_url,
         "Changelog" => "#{@source_url}/blob/master/CHANGELOG.md"
